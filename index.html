@@ -72,8 +72,8 @@ function pickRank() {
   for (const r of RANKS) { x -= r[2]; if (x <= 0) return r; }
   return RANKS[3];
 }
-function pickTeam() {
-  const used = new Set(), team = {};
+function pickTeam(exclude) {
+  const used = new Set(exclude || []), team = {};
   for (const lane of LANES) {
     let pool = DATA.lanes[lane].filter((id)=>!used.has(id));
     /* ピック率の分布どおりに重み付け抽選 */
@@ -129,7 +129,7 @@ $("start").addEventListener("click", async () => {
   $("rankA").textContent = "ランク：" + rankA[0];
   $("rankB").textContent = "ランク：" + rankB[0];
 
-  const teamA = pickTeam(), teamB = pickTeam();
+  const teamA = pickTeam(), teamB = pickTeam(Object.values(teamA));
   $("lanes").innerHTML = LANES.map((lane)=>
     '<div class="lane-row" id="row-'+lane+'">' +
     champHtml(lane, teamA[lane], "a") +
