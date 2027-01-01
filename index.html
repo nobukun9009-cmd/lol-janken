@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoLジャンケン</title>
+<style>
+  :root{--bg:#0a1428;--panel:#101c2e;--line:#2b3f5c;--gold:#c8aa6e;--gold2:#f0e6d2;--text:#d7e3f4;--muted:#a9b8cc;--blue:#3b82f6;--red:#ef4444;--good:#4ade80}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+  h1{color:var(--gold2);margin:0 0 4px} .gold{color:var(--gold)} .sub{color:var(--muted);margin:0 0 18px}
+  .names{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit}
+  .vs{font-weight:800;color:var(--gold);font-size:20px}
+  #start{display:block;width:100%;margin:16px 0;padding:16px;font-size:20px;font-weight:800;border-radius:12px;border:1px solid var(--gold);background:linear-gradient(180deg,#785a28,#463714);color:#fff;cursor:pointer}
+  #start:disabled{opacity:.55;cursor:wait}
+  .players{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .player{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);text-align:center}
+  .player.blue{border-color:var(--blue)} .player.red{border-color:var(--red)}
+  .player .pname{font-weight:800;font-size:18px;word-break:break-all}
+  .rank{color:var(--gold);font-weight:700;margin-top:4px}
+  .score{font-size:28px;font-weight:800;margin-top:6px}
+  .lane-row{display:grid;grid-template-columns:1fr 52px 1fr;gap:8px;align-items:center;margin:8px 0}
+  .champ{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel);display:flex;gap:8px;align-items:center;min-height:56px}
+  .champ img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+  .champ.win{border-color:var(--good);box-shadow:0 0 0 1px var(--good)}
+  .champ .cname{font-weight:700} .champ .meta{color:var(--muted);font-size:12px}
+  .lane-label{text-align:center;font-weight:800;color:var(--gold)}
+  .lane-label small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+  #result{text-align:center;font-size:24px;font-weight:800;color:var(--gold2);margin:20px 0 6px;min-height:34px}
+  #detail{color:var(--muted);font-size:13px;line-height:1.8;white-space:pre-line}
+  .note{color:var(--muted);font-size:12px;margin-top:24px;line-height:1.7}
+  @media(max-width:560px){.champ .meta{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>LoL<span class="gold">ジャンケン</span></h1>
+  <p class="sub">名前を入れてスタート。ランクもチームもランダム、勝敗は対面勝率・ティア・ランク差で判定します。</p>
+  <div class="names">
+    <input id="nameA" type="text" placeholder="自分の名前" maxlength="20">
+    <div class="vs">VS</div>
+    <input id="nameB" type="text" placeholder="相手の名前" maxlength="20">
+  </div>
+  <button id="start" type="button">ジャンケン スタート！</button>
+  <div class="players">
+    <div class="player blue"><div class="pname" id="pnameA">あなた</div><div class="rank" id="rankA">ランク ？</div><div class="score" id="scoreA">0</div></div>
+    <div class="player red"><div class="pname" id="pnameB">相手</div><div class="rank" id="rankB">ランク ？</div><div class="score" id="scoreB">0</div></div>
+  </div>
+  <section id="lanes"></section>
+  <div id="result"></div>
+  <div id="detail"></div>
+  <p class="note">判定要素：各レーンの対面勝率（LoLalytics Emerald+、今パッチ）、チャンピオンのティア、ランダムに決まるプレイヤーランク差、そして少しの運。対面データが100戦未満のレーンはティアとランク差だけで判定します。本ゲームは Riot Games の公式製品ではありません。</p>
+</main>
+<script>
+"use strict";
+const DATA = {"lanes":{"TOP":["Fiora","Galio","Ahri","Camille","Kassadin","Velkoz","Olaf","Zaahen","Kayle","Shen","Zed","Quinn","Darius","Akali","Singed","Irelia","Yone","Zilean","Lissandra","Gwen","AurelionSol","Kennen","Gangplank","Anivia","Zoe","Akshan","Zac","Qiyana","Chogath","Elise","Sylas","Naafiri","Jax","Garen","Riven","Aatrox","Urgot","Ornn","Pantheon","Kled","Viktor","Sett","Tryndamere","Gragas","Yasuo","Ryze","RekSai","DrMundo","Teemo","Warwick","Kalista","Karthus","Leblanc","Malphite","Annie","Mordekaiser","TahmKench","Aurora","Gnar","Vex","Fiddlesticks","Nasus","Renekton","Vladimir","Malzahar","Azir","Ekko","Maokai","Swain","Poppy","Sion","Illaoi","Volibear","Cassiopeia","Veigar","MonkeyKing","Rengar","Fizz","Neeko","Nidalee","Heimerdinger","Ivern","TwistedFate","Ambessa","Jayce","Draven","Yorick","Brand","Vayne","Trundle","Rumble","KogMaw","Corki","Locke","KSante","Sejuani","Briar","XinZhao","Karma","Skarner","MasterYi","Tristana","Kayn","Diana","Udyr","Varus","Shyvana","Rammus","Smolder"],"JG":["Chogath","RekSai","Sion","Lillia","Sylas","Taliyah","JarvanIV","Shyvana","Belveth","Graves","Zaahen","Viego","Nidalee","Zac","Elise","Darius","Shaco","Talon","Naafiri","Kayn","Nocturne","Hecarim","Warwick","Nunu","Gwen","MasterYi","Zyra","MonkeyKing","Ekko","LeeSin","Briar","Kindred","Ivern","Aatrox","Rammus","Gragas","Jax","Khazix","Karthus","Udyr","Vi","Olaf","Fiddlesticks","Evelynn","XinZhao","Skarner","Qiyana","DrMundo","Sejuani","Maokai","Quinn","Trundle","Mordekaiser","Volibear","Amumu","Fizz","Tryndamere","Shen","Diana","Camille","Morgana","Zed","Rumble","Ambessa","Rengar","Pantheon","Poppy","Riven","Locke","Jayce","Neeko","AurelionSol","Teemo","Taric","Twitch","Malphite","Brand","Nasus"],"MID":["Katarina","Ahri","Ekko","Yone","Galio","Velkoz","Fizz","Vladimir","Yasuo","Riven","Gwen","Akali","Fiora","Kennen","Kassadin","Akshan","Lissandra","AurelionSol","Lux","Xerath","Hwei","Viktor","Zed","Zoe","Gragas","TwistedFate","Taliyah","Talon","Naafiri","Singed","Sylas","Zilean","Quinn","Vex","Annie","Pantheon","Neeko","Anivia","Leblanc","Kalista","Qiyana","Aurora","Locke","Malzahar","Tryndamere","Karthus","Veigar","Kled","Syndra","Diana","Swain","Rumble","Zac","Nunu","Sett","Irelia","Garen","Ryze","Mel","Kayle","Briar","Heimerdinger","Chogath","KogMaw","Fiddlesticks","Viego","Urgot","Morgana","Orianna","Mordekaiser","Ziggs","Nasus","Ambessa","Jayce","Twitch","Malphite","Gangplank","Renekton","XinZhao","Sion","KSante","Cassiopeia","Brand","Corki","Ezreal","Ivern","Karma","Illaoi","Zyra","DrMundo","Azir","Tristana","Vayne","Teemo","Varus","Lucian","Yorick","Volibear","Smolder"],"ADC":["Zeri","Jinx","Velkoz","Katarina","Yasuo","Jhin","Twitch","Karthus","Viktor","Taliyah","KogMaw","Corki","Hwei","Olaf","MissFortune","Kaisa","AurelionSol","Tristana","Draven","Yunara","Swain","Smolder","Aphelios","Lux","Kalista","Veigar","Riven","Vladimir","Xayah","Xerath","Mel","Syndra","Caitlyn","Akshan","Vayne","TahmKench","Ashe","Samira","Sivir","Malzahar","Varus","Heimerdinger","Teemo","Ziggs","Brand","Nilah","Lucian","Ezreal","Zyra","Kennen","Senna","Cassiopeia","Seraphine","TwistedFate","Neeko","Anivia","Aurora","Azir"],"SUP":["Thresh","Alistar","Galio","Rell","Janna","Velkoz","Senna","Nami","Lulu","Leona","Zilean","Sona","Blitzcrank","Taliyah","Elise","Pyke","Nautilus","Taric","Nidalee","Hwei","Lux","Soraka","Rakan","Zyra","Braum","Seraphine","Maokai","Neeko","Renata","Syndra","Poppy","Bard","Milio","TwistedFate","Leblanc","Morgana","Sylas","Karma","Kennen","Annie","TahmKench","Swain","Xerath","JarvanIV","Amumu","Fiddlesticks","Yuumi","Quinn","Brand","Shen","Zac","Anivia","Gragas","Zoe","Pantheon","Camille","Teemo","Shaco","Skarner","Ivern","AurelionSol","Rengar","Rammus","Lissandra","Sion","Rumble","Heimerdinger","Sejuani","Vex","Nunu","Veigar","Singed","Twitch","Mel","Ziggs","Trundle","Sett","Malphite","Ashe","MissFortune"]},"names":{"Fiora":"フィオラ","Galio":"ガリオ","Ahri":"アーリ","Camille":"カミール","Kassadin":"カサディン","Velkoz":"ヴェル＝コズ","Olaf":"オラフ","Zaahen":"ザーヘン","Kayle":"ケイル","Shen":"シェン","Zed":"ゼド","Quinn":"クイン","Darius":"ダリウス","Akali":"アカリ","Singed":"シンジド","Irelia":"イレリア","Yone":"ヨネ","Zilean":"ジリアン","Lissandra":"リサンドラ","Gwen":"グウェン","AurelionSol":"オレリオン・ソル","Kennen":"ケネン","Gangplank":"ガングプランク","Anivia":"アニビア","Zoe":"ゾーイ","Akshan":"アクシャン","Zac":"ザック","Qiyana":"キヤナ","Chogath":"チョ＝ガス","Elise":"エリス","Sylas":"サイラス","Naafiri":"ナフィーリ","Jax":"ジャックス","Garen":"ガレン","Riven":"リヴェン","Aatrox":"エイトロックス","Urgot":"アーゴット","Ornn":"オーン","Pantheon":"パンテオン","Kled":"クレッド","Viktor":"ビクター","Sett":"セト","Tryndamere":"トリンダメア","Gragas":"グラガス","Yasuo":"ヤスオ","Ryze":"ライズ","RekSai":"レク＝サイ","DrMundo":"ドクター・ムンド","Teemo":"ティーモ","Warwick":"ワーウィック","Kalista":"カリスタ","Karthus":"カーサス","Leblanc":"ルブラン","Malphite":"マルファイト","Annie":"アニー","Mordekaiser":"モルデカイザー","TahmKench":"タム・ケンチ","Aurora":"オーロラ","Gnar":"ナー","Vex":"ヴェックス","Fiddlesticks":"フィドルスティックス","Nasus":"ナサス","Renekton":"レネクトン","Vladimir":"ブラッドミア","Malzahar":"マルザハール","Azir":"アジール","Ekko":"エコー","Maokai":"マオカイ","Swain":"スウェイン","Poppy":"ポッピー","Sion":"サイオン","Illaoi":"イラオイ","Volibear":"ボリベア","Cassiopeia":"カシオペア","Veigar":"ベイガー","MonkeyKing":"ウーコン","Rengar":"レンガー","Fizz":"フィズ","Neeko":"ニーコ","Nidalee":"ニダリー","Heimerdinger":"ハイマーディンガー","Ivern":"アイバーン","TwistedFate":"ツイステッド・フェイト","Ambessa":"アンベッサ","Jayce":"ジェイス","Draven":"ドレイヴン","Yorick":"ヨリック","Brand":"ブランド","Vayne":"ヴェイン","Trundle":"トランドル","Rumble":"ランブル","KogMaw":"コグ＝マウ","Corki":"コーキ","Locke":"ロック","KSante":"カ・サンテ","Sejuani":"セジュアニ","Briar":"ブライアー","XinZhao":"シン・ジャオ","Karma":"カルマ","Skarner":"スカーナー","MasterYi":"マスター・イー","Tristana":"トリスターナ","Kayn":"ケイン","Diana":"ダイアナ","Udyr":"ウディア","Varus":"ヴァルス","Shyvana":"シヴァーナ","Rammus":"ラムス","Smolder":"スモルダー","Lillia":"リリア","Taliyah":"タリヤ","JarvanIV":"ジャーヴァンⅣ","Belveth":"ベル＝ヴェス","Graves":"グレイブス","Viego":"ヴィエゴ","Shaco":"シャコ","Talon":"タロン","Nocturne":"ノクターン","Hecarim":"ヘカリム","Nunu":"ヌヌ＆ウィルンプ","Zyra":"ザイラ","LeeSin":"リー・シン","Kindred":"キンドレッド","Khazix":"カ＝ジックス","Vi":"ヴァイ","Evelynn":"イブリン","Amumu":"アムム","Morgana":"モルガナ","Taric":"タリック","Twitch":"トゥイッチ","Katarina":"カタリナ","Lux":"ラックス","Xerath":"ゼラス","Hwei":"フェイ","Syndra":"シンドラ","Mel":"メル","Orianna":"オリアナ","Ziggs":"ジグス","Ezreal":"エズリアル","Lucian":"ルシアン","Zeri":"ゼリ","Jinx":"ジンクス","Jhin":"ジン","MissFortune":"ミス・フォーチュン","Kaisa":"カイ＝サ","Yunara":"ユナラ","Aphelios":"アフェリオス","Xayah":"ザヤ","Caitlyn":"ケイトリン","Ashe":"アッシュ","Samira":"サミーラ","Sivir":"シヴィア","Nilah":"ニーラ","Senna":"セナ","Seraphine":"セラフィーン","Thresh":"スレッシュ","Alistar":"アリスター","Rell":"レル","Janna":"ジャンナ","Nami":"ナミ","Lulu":"ルル","Leona":"レオナ","Sona":"ソナ","Blitzcrank":"ブリッツクランク","Pyke":"パイク","Nautilus":"ノーチラス","Soraka":"ソラカ","Rakan":"ラカン","Braum":"ブラウム","Renata":"レナータ・グラスク","Bard":"バード","Milio":"ミリオ","Yuumi":"ユーミ"},"tiers":{"TOP":{"Annie":8,"Olaf":4,"Galio":1,"TwistedFate":11,"XinZhao":12,"Urgot":7,"Leblanc":8,"Vladimir":8,"Fiddlesticks":8,"Kayle":5,"MasterYi":14,"Ryze":8,"Sion":9,"Teemo":8,"Tristana":13,"Warwick":7,"Tryndamere":7,"Jax":6,"Zilean":4,"Singed":4,"Karthus":8,"Chogath":5,"Rammus":15,"Anivia":6,"DrMundo":8,"Kassadin":2,"Irelia":4,"Gangplank":5,"Corki":12,"Karma":13,"Veigar":10,"Trundle":11,"Swain":9,"Malphite":8,"Maokai":10,"Renekton":8,"Elise":6,"MonkeyKing":10,"Brand":11,"Vayne":11,"Rumble":12,"Cassiopeia":9,"Skarner":13,"Heimerdinger":10,"Nasus":9,"Nidalee":11,"Udyr":15,"Poppy":9,"Gragas":8,"Pantheon":6,"Mordekaiser":9,"Yorick":11,"Akali":4,"Kennen":3,"Garen":6,"Malzahar":9,"Riven":6,"KogMaw":12,"Shen":2,"Shyvana":15,"Ahri":1,"Fizz":10,"Volibear":10,"Rengar":10,"Varus":14,"Viktor":7,"Sejuani":12,"Fiora":1,"Draven":11,"Darius":3,"Jayce":10,"Lissandra":5,"Diana":14,"Quinn":5,"AurelionSol":5,"Kayn":14,"Zoe":5,"Gnar":9,"Zac":5,"Yasuo":7,"Velkoz":2,"Camille":2,"Akshan":6,"TahmKench":8,"Briar":13,"Zed":4,"Kled":7,"Ekko":9,"Qiyana":5,"Aatrox":6,"Azir":9,"Illaoi":10,"RekSai":7,"Ivern":10,"Kalista":7,"Ornn":7,"Sylas":6,"Neeko":11,"Vex":8,"Yone":3,"Ambessa":11,"Locke":12,"Sett":7,"Gwen":4,"Aurora":8,"KSante":12,"Smolder":15,"Zaahen":3,"Naafiri":6},"JG":{"Olaf":9,"XinZhao":8,"Fiddlesticks":8,"MasterYi":7,"Sion":2,"Teemo":14,"Warwick":4,"Nunu":6,"Tryndamere":10,"Jax":7,"Morgana":12,"Evelynn":9,"Twitch":14,"Karthus":8,"Chogath":1,"Amumu":10,"Rammus":8,"Shaco":6,"DrMundo":9,"Taric":14,"Trundle":10,"Malphite":15,"Nocturne":7,"Maokai":9,"JarvanIV":3,"Elise":4,"MonkeyKing":7,"Brand":15,"LeeSin":7,"Rumble":11,"Skarner":8,"Nasus":15,"Nidalee":5,"Udyr":9,"Poppy":12,"Gragas":8,"Pantheon":11,"Mordekaiser":10,"Talon":5,"Riven":12,"Shen":10,"Shyvana":3,"Graves":4,"Fizz":10,"Volibear":10,"Rengar":12,"Sejuani":9,"Hecarim":5,"Khazix":8,"Darius":5,"Jayce":12,"Diana":11,"Quinn":9,"AurelionSol":13,"Kayn":6,"Zyra":6,"Zac":4,"Taliyah":2,"Camille":11,"Belveth":4,"Kindred":6,"Briar":7,"Viego":5,"Zed":11,"Ekko":7,"Qiyana":9,"Vi":8,"Aatrox":8,"RekSai":1,"Ivern":7,"Sylas":3,"Neeko":13,"Ambessa":11,"Locke":13,"Lillia":2,"Gwen":6,"Zaahen":5,"Naafiri":6},"MID":{"Annie":6,"Galio":2,"TwistedFate":5,"XinZhao":11,"Urgot":11,"Leblanc":7,"Vladimir":3,"Fiddlesticks":9,"Kayle":9,"Ryze":9,"Sion":11,"Teemo":14,"Tristana":13,"Nunu":8,"Tryndamere":8,"Morgana":11,"Zilean":6,"Singed":6,"Twitch":10,"Karthus":8,"Chogath":9,"Anivia":7,"DrMundo":13,"Kassadin":4,"Irelia":8,"Gangplank":11,"Corki":12,"Karma":12,"Veigar":8,"Swain":8,"Malphite":10,"Katarina":1,"Renekton":11,"Orianna":10,"Brand":12,"Vayne":14,"Rumble":8,"Cassiopeia":11,"Heimerdinger":9,"Nasus":10,"Gragas":6,"Pantheon":7,"Ezreal":12,"Mordekaiser":10,"Yorick":15,"Akali":4,"Kennen":3,"Garen":9,"Malzahar":8,"Talon":6,"Riven":4,"KogMaw":9,"Lux":5,"Xerath":5,"Ahri":1,"Fizz":3,"Volibear":15,"Varus":14,"Viktor":6,"Fiora":4,"Ziggs":10,"Jayce":10,"Lissandra":4,"Diana":8,"Quinn":7,"Syndra":8,"AurelionSol":5,"Zoe":5,"Zyra":13,"Zac":8,"Yasuo":4,"Velkoz":2,"Taliyah":5,"Akshan":5,"Briar":9,"Viego":10,"Lucian":14,"Zed":6,"Kled":8,"Ekko":2,"Qiyana":7,"Azir":13,"Illaoi":12,"Ivern":12,"Kalista":7,"Sylas":7,"Neeko":7,"Vex":6,"Yone":2,"Ambessa":10,"Mel":9,"Locke":7,"Sett":9,"Gwen":3,"Aurora":7,"KSante":11,"Smolder":15,"Hwei":5,"Naafiri":6},"ADC":{"Olaf":7,"TwistedFate":14,"Vladimir":8,"Sivir":9,"Teemo":10,"Tristana":5,"MissFortune":6,"Ashe":9,"Twitch":4,"Karthus":4,"Anivia":14,"Corki":6,"Veigar":7,"Swain":6,"Caitlyn":9,"Katarina":3,"Brand":11,"Vayne":9,"Cassiopeia":12,"Heimerdinger":10,"Ezreal":12,"Kennen":12,"Malzahar":10,"Riven":8,"KogMaw":5,"Lux":7,"Xerath":7,"Varus":10,"Viktor":5,"Ziggs":11,"Draven":6,"Syndra":8,"AurelionSol":6,"Zyra":13,"Kaisa":5,"Seraphine":13,"Yasuo":2,"Velkoz":2,"Taliyah":4,"Akshan":9,"Jhin":3,"Zeri":1,"Jinx":2,"TahmKench":8,"Senna":11,"Lucian":11,"Azir":15,"Samira":10,"Kalista":7,"Xayah":8,"Neeko":14,"Aphelios":7,"Mel":9,"Yunara":8,"Aurora":15,"Nilah":11,"Smolder":8,"Hwei":5},"SUP":{"Annie":8,"Galio":2,"TwistedFate":8,"Leblanc":7,"Fiddlesticks":9,"Alistar":1,"Sion":11,"Soraka":6,"Teemo":10,"Nunu":12,"MissFortune":15,"Ashe":15,"Morgana":8,"Zilean":4,"Singed":12,"Twitch":13,"Amumu":9,"Rammus":11,"Anivia":10,"Shaco":10,"Sona":4,"Janna":2,"Karma":8,"Taric":6,"Veigar":13,"Trundle":14,"Swain":8,"Blitzcrank":4,"Malphite":14,"Maokai":6,"JarvanIV":8,"Elise":5,"Brand":9,"Rumble":12,"Skarner":10,"Heimerdinger":11,"Nidalee":6,"Poppy":7,"Gragas":10,"Pantheon":10,"Kennen":7,"Leona":4,"Shen":9,"Lux":6,"Xerath":8,"Rengar":11,"Nautilus":5,"Sejuani":12,"Ziggs":14,"Lulu":3,"Lissandra":11,"Quinn":9,"Syndra":7,"AurelionSol":11,"Zoe":9,"Zyra":6,"Seraphine":7,"Zac":9,"Velkoz":3,"Taliyah":5,"Camille":10,"Braum":5,"TahmKench":8,"Senna":3,"Nami":4,"Yuumi":9,"Thresh":1,"Ivern":10,"Bard":7,"Rakan":5,"Sylas":8,"Neeko":6,"Rell":2,"Pyke":5,"Vex":12,"Mel":13,"Sett":15,"Renata":7,"Milio":7,"Hwei":5}},"patch":"16.24"};
+const LANES = ["TOP","JG","MID","ADC","SUP"];
+const LANE_PARAM = {TOP:"top",JG:"jungle",MID:"middle",ADC:"bottom",SUP:"support"};
+const TIER_LABEL = ["","S+","S","S-","A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-"];
+/* ランク: [名前, 実力値, 出現重み] */
+const RANKS = [["アイアン",0,4],["ブロンズ",1,14],["シルバー",2,20],["ゴールド",3,22],["プラチナ",4,18],["エメラルド",5,12],["ダイヤモンド",6,6],["マスター",7,2.5],["グランドマスター",8,1],["チャレンジャー",9,0.5]];
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nameOf = (id) => DATA.names[id] || id;
+const slugOf = (id) => id === "MonkeyKing" ? "wukong" : id.toLowerCase();
+let cidById = {}, patch = DATA.patch;
+
+function pickRank() {
+  const total = RANKS.reduce((s,r)=>s+r[2],0);
+  let x = Math.random()*total;
+  for (const r of RANKS) { x -= r[2]; if (x <= 0) return r; }
+  return RANKS[3];
+}
+function pickTeam() {
+  const used = new Set(), team = {};
+  for (const lane of LANES) {
+    let pool = DATA.lanes[lane].filter((id)=>!used.has(id));
+    const id = pool[Math.floor(Math.random()*pool.length)];
+    team[lane] = id; used.add(id);
+  }
+  return team;
+}
+async function loadCids() {
+  if (Object.keys(cidById).length) return;
+  const versions = await (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")).json();
+  patch = versions[0].split(".").slice(0,2).join(".");
+  const data = await (await fetch("https://ddragon.leagueoflegends.com/cdn/"+versions[0]+"/data/ja_JP/champion.json")).json();
+  for (const c of Object.values(data.data)) cidById[c.id] = Number(c.key);
+}
+/* A側チャンピオンの対面勝率（%）を返す。データなしは null */
+async function matchupWr(lane, aId, bId) {
+  const url = "https://a1.lolalytics.com/mega/?ep=counter&p=d&v=1&patch="+patch+
+    "&c="+slugOf(bId)+"&lane="+LANE_PARAM[lane]+"&tier=emerald_plus&queue=ranked&region=all&vslane="+LANE_PARAM[lane];
+  const j = await (await fetch(url)).json();
+  const row = (j.counters||[]).find((x)=>Number(x.cid)===cidById[aId]);
+  return row ? { wr: 100 - Number(row.vsWr), n: Number(row.n) } : null;
+}
+const sleep = (ms)=>new Promise((r)=>setTimeout(r,ms));
+
+$("start").addEventListener("click", async () => {
+  const btn = $("start"); btn.disabled = true;
+  const nameA = $("nameA").value.trim() || "あなた";
+  const nameB = $("nameB").value.trim() || "相手";
+  $("pnameA").textContent = nameA; $("pnameB").textContent = nameB;
+  $("result").textContent = ""; $("detail").textContent = "";
+  $("scoreA").textContent = "0"; $("scoreB").textContent = "0";
+
+  /* ランク抽選（スロット風） */
+  for (let i=0;i<10;i++) {
+    $("rankA").textContent = RANKS[Math.floor(Math.random()*RANKS.length)][0];
+    $("rankB").textContent = RANKS[Math.floor(Math.random()*RANKS.length)][0];
+    await sleep(70);
+  }
+  const rankA = pickRank(), rankB = pickRank();
+  $("rankA").textContent = "ランク：" + rankA[0];
+  $("rankB").textContent = "ランク：" + rankB[0];
+
+  const teamA = pickTeam(), teamB = pickTeam();
+  $("lanes").innerHTML = LANES.map((lane)=>
+    '<div class="lane-row" id="row-'+lane+'">' +
+    champHtml(lane, teamA[lane], "a") +
+    '<div class="lane-label">'+lane+'<small>判定中…</small></div>' +
+    champHtml(lane, teamB[lane], "b") + "</div>").join("");
+
+  try { await loadCids(); } catch(e) { /* 対面データなしで続行 */ }
+  let scoreA = 0, scoreB = 0; const notes = [];
+  for (const lane of LANES) {
+    await sleep(450);
+    const aId = teamA[lane], bId = teamB[lane];
+    let m = null;
+    try { m = await matchupWr(lane, aId, bId); } catch(e) {}
+    /* A側の勝率見込み: 対面勝率を土台に、ティア差・ランク差・運を加味 */
+    let p = m ? m.wr : 50;
+    const tierA = DATA.tiers[lane][aId] || 8, tierB = DATA.tiers[lane][bId] || 8;
+    p += (tierB - tierA) * 0.7;            /* ティアが上ほど有利 */
+    p += (rankA[1] - rankB[1]) * 2.2;      /* ランク差 */
+    p += (Math.random()*16 - 8);           /* 運 */
+    p = Math.max(5, Math.min(95, p));
+    const aWins = Math.random()*100 < p;
+    if (aWins) scoreA++; else scoreB++;
+    $("scoreA").textContent = scoreA; $("scoreB").textContent = scoreB;
+    const row = $("row-"+lane);
+    row.querySelector(aWins ? ".side-a" : ".side-b").classList.add("win");
+    row.querySelector(".lane-label small").textContent =
+      (aWins ? nameA : nameB) + " 勝ち";
+    notes.push(lane+"："+nameOf(aId)+" vs "+nameOf(bId)+
+      (m ? "（対面勝率 "+m.wr.toFixed(1)+"%／"+m.n.toLocaleString()+"戦）" : "（対面データなし）")+
+      " → "+nameA+"の勝率見込み "+p.toFixed(0)+"%");
+  }
+  /* 同点はランクが高い方、それも同じなら運 */
+  let winner;
+  if (scoreA !== scoreB) winner = scoreA > scoreB ? nameA : nameB;
+  else if (rankA[1] !== rankB[1]) winner = rankA[1] > rankB[1] ? nameA : nameB;
+  else winner = Math.random() < 0.5 ? nameA : nameB;
+  $("result").textContent = "🏆 " + winner + " の勝ち！（" + scoreA + " - " + scoreB + "）";
+  $("detail").textContent = notes.join("\n");
+  btn.disabled = false; btn.textContent = "もう1回ジャンケン！";
+});
+function champHtml(lane, id, side) {
+  const tier = DATA.tiers[lane][id];
+  return '<div class="champ side-'+side+'"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/'+
+    encodeURIComponent(id)+'_0.jpg" alt=""><div><div class="cname">'+esc(nameOf(id))+
+    '</div><div class="meta">'+(tier ? TIER_LABEL[tier]+"ティア" : "")+"</div></div></div>";
+}
+</script>
+</body>
+</html>
