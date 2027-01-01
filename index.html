@@ -17,7 +17,7 @@
   .players{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
   .player{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);text-align:center}
   .player.blue{border-color:var(--blue)} .player.red{border-color:var(--red)}
-  .player .pname{font-weight:800;font-size:18px;word-break:break-all}
+  .player .side{font-size:12px;font-weight:700;letter-spacing:.1em}.player.blue .side{color:var(--blue)}.player.red .side{color:var(--red)} .player .pname{font-weight:800;font-size:18px;word-break:break-all}
   .rank{color:var(--gold);font-weight:700;margin-top:4px}
   .score{font-size:28px;font-weight:800;margin-top:6px}
   .lane-row{display:grid;grid-template-columns:1fr 52px 1fr;gap:8px;align-items:center;margin:8px 0}
@@ -44,13 +44,13 @@
   </div>
   <button id="start" type="button">ジャンケン スタート！</button>
   <div class="players">
-    <div class="player blue"><div class="pname" id="pnameA">あなた</div><div class="rank" id="rankA">ランク ？</div><div class="score" id="scoreA">0</div></div>
-    <div class="player red"><div class="pname" id="pnameB">相手</div><div class="rank" id="rankB">ランク ？</div><div class="score" id="scoreB">0</div></div>
+    <div class="player blue" id="cardA"><div class="side" id="sideA">ブルーサイド</div><div class="pname" id="pnameA">あなた</div><div class="rank" id="rankA">ランク ？</div><div class="score" id="scoreA">0</div></div>
+    <div class="player red" id="cardB"><div class="side" id="sideB">レッドサイド</div><div class="pname" id="pnameB">相手</div><div class="rank" id="rankB">ランク ？</div><div class="score" id="scoreB">0</div></div>
   </div>
   <section id="lanes"></section>
   <div id="result"></div>
   <div id="detail"></div>
-  <p class="note">判定要素：各レーンの対面勝率（LoLalytics Emerald+、今パッチ）、チャンピオンのティア、ランダムに決まるプレイヤーランク差、そして少しの運。対面データが100戦未満のレーンはティアとランク差だけで判定します。本ゲームは Riot Games の公式製品ではありません。</p>
+  <p class="note">判定要素：サイド（ブルー側がわずかに有利）、各レーンの対面勝率（LoLalytics Emerald+、今パッチ）、チャンピオンのティア、ランダムに決まるプレイヤーランク差、そして少しの運。対面データが100戦未満のレーンはティアとランク差だけで判定します。本ゲームは Riot Games の公式製品ではありません。</p>
 </main>
 <script>
 "use strict";
@@ -113,6 +113,11 @@ $("start").addEventListener("click", async () => {
     await sleep(70);
   }
   const rankA = pickRank(), rankB = pickRank();
+  const aBlue = Math.random() < 0.5;
+  $("cardA").className = "player " + (aBlue ? "blue" : "red");
+  $("cardB").className = "player " + (aBlue ? "red" : "blue");
+  $("sideA").textContent = aBlue ? "ブルーサイド" : "レッドサイド";
+  $("sideB").textContent = aBlue ? "レッドサイド" : "ブルーサイド";
   $("rankA").textContent = "ランク：" + rankA[0];
   $("rankB").textContent = "ランク：" + rankB[0];
 
@@ -135,6 +140,7 @@ $("start").addEventListener("click", async () => {
     const tierA = DATA.tiers[lane][aId] || 8, tierB = DATA.tiers[lane][bId] || 8;
     p += (tierB - tierA) * 0.7;            /* ティアが上ほど有利 */
     p += (rankA[1] - rankB[1]) * 2.2;      /* ランク差 */
+    p += aBlue ? 1.5 : -1.5;              /* ブルーサイド有利 */
     p += (Math.random()*16 - 8);           /* 運 */
     p = Math.max(5, Math.min(95, p));
     const aWins = Math.random()*100 < p;
@@ -154,7 +160,7 @@ $("start").addEventListener("click", async () => {
   else if (rankA[1] !== rankB[1]) winner = rankA[1] > rankB[1] ? nameA : nameB;
   else winner = Math.random() < 0.5 ? nameA : nameB;
   $("result").textContent = "🏆 " + winner + " の勝ち！（" + scoreA + " - " + scoreB + "）";
-  $("detail").textContent = notes.join("\n");
+  $("detail").textContent = (aBlue ? nameA : nameB) + " がブルーサイド（わずかに有利）\n" + notes.join("\n");
   btn.disabled = false; btn.textContent = "もう1回ジャンケン！";
 });
 function champHtml(lane, id, side) {
