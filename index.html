@@ -36,7 +36,7 @@
 <body>
 <main>
   <h1>LoL<span class="gold">ジャンケン</span></h1>
-  <p class="sub">名前を入れてスタート。ランク（全10ランク、分布どおり）もチーム（ピック率の分布どおり）もランダム、勝敗は対面勝率・ティア・ランク差で判定します。</p>
+  <p class="sub">名前を入れてスタート。レーンごとのランク（全10ランク、分布どおり）もチーム（ピック率の分布どおり）もランダム、勝敗は対面勝率・ティア・ランク差で判定します。</p>
   <div class="names">
     <input id="nameA" type="text" placeholder="自分の名前" maxlength="20">
     <div class="vs">VS</div>
@@ -132,9 +132,9 @@ $("start").addEventListener("click", async () => {
   const teamA = pickTeam(), teamB = pickTeam(Object.values(teamA));
   $("lanes").innerHTML = LANES.map((lane)=>
     '<div class="lane-row" id="row-'+lane+'">' +
-    champHtml(lane, teamA[lane], "a") +
+    champHtml(lane, teamA[lane], "a", ranksA[lane][0]) +
     '<div class="lane-label">'+lane+'<small>判定中…</small></div>' +
-    champHtml(lane, teamB[lane], "b") + "</div>").join("");
+    champHtml(lane, teamB[lane], "b", ranksB[lane][0]) + "</div>").join("");
 
   try { await loadCids(); } catch(e) { /* 対面データなしで続行 */ }
   let scoreA = 0, scoreB = 0; const notes = [];
@@ -147,7 +147,7 @@ $("start").addEventListener("click", async () => {
     let p = m ? m.wr : 50;
     const tierA = DATA.tiers[lane][aId] || 8, tierB = DATA.tiers[lane][bId] || 8;
     p += (tierB - tierA) * 0.7;            /* ティアが上ほど有利 */
-    p += (rankA[1] - rankB[1]) * 2.2;      /* ランク差 */
+    p += (ranksA[lane][1] - ranksB[lane][1]) * 2.2;      /* ランク差 */
     p += aBlue ? 1.5 : -1.5;              /* ブルーサイド有利 */
     p += (Math.random()*16 - 8);           /* 運 */
     p = Math.max(5, Math.min(95, p));
@@ -165,17 +165,19 @@ $("start").addEventListener("click", async () => {
   /* 同点はランクが高い方、それも同じなら運 */
   let winner;
   if (scoreA !== scoreB) winner = scoreA > scoreB ? nameA : nameB;
-  else if (rankA[1] !== rankB[1]) winner = rankA[1] > rankB[1] ? nameA : nameB;
-  else winner = Math.random() < 0.5 ? nameA : nameB;
+  else {
+    const sumA = LANES.reduce((s,l)=>s+ranksA[l][1],0), sumB = LANES.reduce((s,l)=>s+ranksB[l][1],0);
+    winner = sumA !== sumB ? (sumA > sumB ? nameA : nameB) : (Math.random() < 0.5 ? nameA : nameB);
+  }
   $("result").textContent = "🏆 " + winner + " の勝ち！（" + scoreA + " - " + scoreB + "）";
   $("detail").textContent = (aBlue ? nameA : nameB) + " がブルーサイド（わずかに有利）\n" + notes.join("\n");
   btn.disabled = false; btn.textContent = "もう1回ジャンケン！";
 });
-function champHtml(lane, id, side) {
+function champHtml(lane, id, side, rankLabel) {
   const tier = DATA.tiers[lane][id];
   return '<div class="champ side-'+side+'"><img src="https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/'+
     encodeURIComponent(id)+'_0.jpg" alt=""><div><div class="cname">'+esc(nameOf(id))+
-    '</div><div class="meta">'+(tier ? TIER_LABEL[tier]+"ティア" : "")+"</div></div></div>";
+    '</div><div class="meta">'+(tier ? TIER_LABEL[tier]+"ティア" : "")+" ／ "+esc(rankLabel||"")+"</div></div></div>";
 }
 </script>
 </body>
