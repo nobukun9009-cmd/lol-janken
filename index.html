@@ -120,14 +120,16 @@ $("start").addEventListener("click", async () => {
     const div = 1 + Math.floor(Math.random()*4); /* 1=I が上 */
     return [r[0] + " " + ["","I","II","III","IV"][div], r[1] + (4-div)*0.2];
   };
-  const rankA = withDiv(pickRank()), rankB = withDiv(pickRank());
+  const ranksA = {}, ranksB = {};
+  for (const lane of LANES) { ranksA[lane] = withDiv(pickRank()); ranksB[lane] = withDiv(pickRank()); }
+  const avgRank = (ranks) => RANKS[Math.round(LANES.reduce((s,l)=>s+ranks[l][1],0)/LANES.length)][0];
   const aBlue = Math.random() < 0.5;
   $("cardA").className = "player " + (aBlue ? "blue" : "red");
   $("cardB").className = "player " + (aBlue ? "red" : "blue");
   $("sideA").textContent = aBlue ? "ブルーサイド" : "レッドサイド";
   $("sideB").textContent = aBlue ? "レッドサイド" : "ブルーサイド";
-  $("rankA").textContent = "ランク：" + rankA[0];
-  $("rankB").textContent = "ランク：" + rankB[0];
+  $("rankA").textContent = "平均ランク：" + avgRank(ranksA);
+  $("rankB").textContent = "平均ランク：" + avgRank(ranksB);
 
   const teamA = pickTeam(), teamB = pickTeam(Object.values(teamA));
   $("lanes").innerHTML = LANES.map((lane)=>
